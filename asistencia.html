@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Grupo Talta — Control de Asistencia</title>
+<link rel="icon" href="img/emblema.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{
+  --verde-950:#0a2513;
+  --verde-900:#0f3620;
+  --verde-800:#154a29;
+  --verde-700:#14682c;
+  --verde-600:#237e44;
+  --verde-500:#2f9455;
+  --verde-logo:#14682c;
+  --crema:#f4f7f2;
+  --blanco:#ffffff;
+  --amarillo:#e7b93e;
+  --amarillo-deep:#8a6414;
+  --rojo:#c8493d;
+  --gris:#6d8074;
+  --linea:#e1e7de;
+  --font-display:'Manrope',sans-serif;
+  --font-body:'Manrope',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  font-family:var(--font-body);
+  background:
+    repeating-linear-gradient(180deg, rgba(15,54,32,0.02) 0px, rgba(15,54,32,0.02) 1px, transparent 1px, transparent 34px),
+    radial-gradient(circle at 12% -10%, rgba(28,107,57,0.06) 0%, transparent 45%),
+    radial-gradient(circle at 105% 105%, rgba(28,107,57,0.05) 0%, transparent 50%),
+    var(--crema);
+  color:var(--verde-950);
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+.hidden{display:none !important;}
+button{font-family:inherit;cursor:pointer;border:none;}
+input{font-family:inherit;}
+
+/* ---------- topbar ---------- */
+.topbar{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding:14px 28px;
+  background:var(--verde-logo);
+  border-bottom:1px solid rgba(255,255,255,0.08);
+}
+.brand{display:flex;align-items:center;gap:14px;justify-self:center;}
+.brand img{height:56px;width:auto;}
+.brand-text{font-family:var(--font-display);font-weight:600;font-size:17px;letter-spacing:0.5px;color:var(--blanco);line-height:1.2;}
+.brand-text span{display:block;font-family:var(--font-mono);font-weight:500;font-size:10.5px;letter-spacing:1.5px;color:rgba(255,255,255,0.6);text-transform:uppercase;}
+.topbar-right{display:flex;align-items:center;gap:18px;justify-self:end;}
+.clock{font-family:var(--font-mono);font-size:14px;color:rgba(255,255,255,0.6);letter-spacing:0.5px;}
+.btn-admin{
+  background:rgba(255,255,255,0.08);color:var(--blanco);
+  border:1px solid rgba(255,255,255,0.16);
+  padding:9px 18px;border-radius:7px;
+  font-size:13px;font-weight:500;
+  transition:all .15s ease;
+}
+.btn-admin:hover{background:rgba(255,255,255,0.16);}
+
+/* ---------- kiosk view ---------- */
+.kiosk{
+  min-height:calc(100vh - 84px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:32px 20px;position:relative;
+}
+.kiosk h1{
+  font-family:var(--font-display);font-weight:600;font-size:26px;
+  margin-bottom:4px;text-align:center;color:var(--verde-900);
+}
+.kiosk .subtitle{color:var(--gris);font-size:13.5px;margin-bottom:36px;text-align:center;}
+
+.dni-shell{
+  background:var(--blanco);
+  border:1px solid var(--linea);
+  box-shadow:0 4px 24px rgba(15,54,32,0.06);
+  border-radius:16px;
+  padding:28px 30px 30px;
+  width:100%;max-width:380px;
+}
+.dni-display{
+  font-family:var(--font-mono);font-weight:700;font-size:34px;
+  letter-spacing:8px;text-align:center;
+  padding:16px 10px;margin-bottom:20px;
+  border-bottom:2px solid var(--verde-600);
+  min-height:56px;
+  color:var(--verde-900);
+}
+.dni-display.placeholder{color:var(--gris);letter-spacing:4px;font-size:15px;font-weight:500;}
+.dni-hint{text-align:center;font-size:11px;color:var(--gris);margin-top:-14px;margin-bottom:20px;font-family:var(--font-mono);letter-spacing:0.5px;}
+
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;}
+.keypad button{
+  background:var(--crema);
+  border:1px solid var(--linea);
+  color:var(--verde-900);
+  font-family:var(--font-mono);font-size:20px;font-weight:600;
+  border-radius:10px;padding:16px 0;
+  transition:all .12s ease;
+}
+.keypad button:hover{border-color:var(--verde-500);background:var(--blanco);}
+.keypad button:active{transform:scale(0.94);background:var(--verde-700);color:var(--blanco);}
+.keypad button.wide{grid-column:span 1;}
+.keypad button.key-clear{color:var(--rojo);font-size:13px;font-weight:600;background:var(--blanco);}
+.keypad button.key-ok{background:var(--verde-700);border-color:var(--verde-700);color:var(--blanco);font-size:13px;font-weight:600;}
+.keypad button.key-ok:hover{background:var(--verde-600);}
+
+.mark-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+.mark-actions button{padding:17px 0;border-radius:10px;font-size:14px;font-weight:700;letter-spacing:0.5px;transition:transform .12s ease;}
+.mark-actions button:active{transform:scale(0.96);}
+.btn-entrada{background:var(--verde-700);color:var(--blanco);}
+.btn-salida{background:var(--amarillo);color:var(--verde-950);}
+.keypad button.wide-zero{grid-column:span 1;}
+
+.day-log{margin-top:26px;}
+.day-log-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+.day-log-head input{background:var(--crema);border:1px solid var(--linea);border-radius:8px;padding:8px 12px;font-size:13px;font-family:var(--font-mono);color:var(--verde-950);}
+.day-log-scroll{overflow-x:auto;}
+
+.status-card{
+  margin-top:6px;border-radius:12px;padding:20px 22px;
+  display:flex;align-items:center;gap:14px;
+  animation:stampIn .28s cubic-bezier(.2,.9,.3,1.2);
+  border:1px solid transparent;
+}
+.status-card.ok{background:rgba(47,148,85,0.1);border-color:var(--verde-500);}
+.status-card.warn{background:rgba(231,185,62,0.14);border-color:var(--amarillo);}
+.status-card.err{background:rgba(200,73,61,0.1);border-color:var(--rojo);}
+.status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.status-card.ok .status-dot{background:var(--verde-500);box-shadow:0 0 10px rgba(47,148,85,0.5);}
+.status-card.warn .status-dot{background:var(--amarillo);box-shadow:0 0 10px rgba(231,185,62,0.5);}
+.status-card.err .status-dot{background:var(--rojo);box-shadow:0 0 10px rgba(200,73,61,0.5);}
+.status-card .txt-title{font-weight:600;font-size:14.5px;color:var(--verde-950);}
+.status-card .txt-sub{font-size:12.5px;color:var(--gris);margin-top:2px;font-family:var(--font-mono);}
+@keyframes stampIn{from{opacity:0;transform:scale(0.9) translateY(6px);}to{opacity:1;transform:scale(1) translateY(0);}}
+
+/* ---------- login modal ---------- */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(10,20,14,0.5);
+  display:flex;align-items:center;justify-content:center;z-index:50;
+  backdrop-filter:blur(3px);
+}
+.modal-box{
+  background:var(--blanco);border:1px solid var(--linea);
+  box-shadow:0 12px 40px rgba(15,54,32,0.18);
+  border-radius:14px;padding:30px 28px;width:100%;max-width:320px;
+}
+.modal-box h2{font-family:var(--font-display);font-size:18px;font-weight:600;margin-bottom:4px;color:var(--verde-900);}
+.modal-box p{color:var(--gris);font-size:12.5px;margin-bottom:18px;}
+.modal-box input{
+  width:100%;background:var(--crema);border:1px solid var(--linea);
+  border-radius:8px;padding:12px 14px;color:var(--verde-950);font-size:14px;margin-bottom:12px;
+  font-family:var(--font-mono);letter-spacing:2px;
+}
+.modal-box input:focus{outline:none;border-color:var(--verde-500);}
+.modal-actions{display:flex;gap:10px;}
+.btn-primary{
+  background:var(--verde-700);color:var(--blanco);padding:11px 16px;border-radius:8px;
+  font-weight:600;font-size:13.5px;flex:1;transition:background .15s ease;
+}
+.btn-primary:hover{background:var(--verde-600);}
+.btn-ghost{
+  background:transparent;color:var(--gris);padding:11px 16px;border-radius:8px;
+  font-weight:500;font-size:13.5px;border:1px solid var(--linea);
+}
+.btn-ghost:hover{color:var(--verde-950);border-color:var(--gris);}
+.modal-err{color:var(--rojo);font-size:12px;margin-bottom:10px;min-height:14px;}
+
+/* ---------- admin ---------- */
+.admin{min-height:calc(100vh - 84px);padding:26px 30px 60px;}
+.admin-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:14px;}
+.admin-tabs{display:flex;gap:6px;background:var(--blanco);border:1px solid var(--linea);padding:5px;border-radius:10px;}
+.admin-tabs button{
+  padding:9px 18px;border-radius:7px;font-size:13px;font-weight:500;color:var(--gris);background:transparent;
+  transition:all .15s ease;
+}
+.admin-tabs button.active{background:var(--verde-700);color:var(--blanco);}
+.btn-logout{color:var(--gris);font-size:12.5px;background:var(--blanco);border:1px solid var(--linea);padding:8px 14px;border-radius:7px;}
+.btn-logout:hover{color:var(--rojo);border-color:var(--rojo);}
+
+.panel{background:var(--blanco);border:1px solid var(--linea);box-shadow:0 2px 12px rgba(15,54,32,0.04);border-radius:14px;padding:22px;}
+.panel-title{font-family:var(--font-display);font-weight:600;font-size:16px;margin-bottom:2px;color:var(--verde-900);}
+.panel-sub{color:var(--gris);font-size:12px;margin-bottom:18px;}
+
+/* students */
+.student-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:22px;padding-bottom:22px;border-bottom:1px solid var(--linea);}
+.field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px;}
+.field label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--gris);font-weight:500;}
+.student-form input,.student-form select{
+  background:var(--crema);border:1px solid var(--linea);border-radius:8px;
+  padding:10px 12px;color:var(--verde-950);font-size:13.5px;width:100%;
+}
+.student-form input:focus,.student-form select:focus{outline:none;border-color:var(--verde-500);}
+.student-form select{font-family:var(--font-body);}
+.btn-add-student{
+  background:var(--verde-700);color:var(--blanco);border-radius:8px;padding:12px 22px;
+  font-weight:600;font-size:13px;white-space:nowrap;flex-shrink:0;margin-left:auto;
+  display:flex;align-items:center;gap:8px;transition:background .15s ease;
+  flex-basis:100%;justify-content:center;margin-top:4px;
+}
+@media (min-width:760px){
+  .btn-add-student{flex-basis:auto;margin-top:0;justify-content:flex-start;}
+}
+.btn-add-student:hover{background:var(--verde-600);}
+.btn-add-student svg{width:15px;height:15px;}
+
+.students-list-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:4px;flex-wrap:wrap;}
+.students-count{font-size:11.5px;color:var(--gris);letter-spacing:0.3px;}
+.search-box{
+  position:relative;width:100%;max-width:280px;
+}
+.search-box svg{
+  position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  width:15px;height:15px;color:var(--gris);pointer-events:none;
+}
+.search-box input{
+  width:100%;background:var(--crema);border:1px solid var(--linea);border-radius:8px;
+  padding:9px 12px 9px 34px;color:var(--verde-950);font-size:13px;
+}
+.search-box input:focus{outline:none;border-color:var(--verde-500);}
+
+table{width:100%;border-collapse:collapse;}
+.tbl-students th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:var(--gris);padding:8px 10px;border-bottom:1px solid var(--linea);font-weight:500;}
+.tbl-students td{padding:11px 10px;border-bottom:1px solid var(--linea);font-size:13.5px;color:var(--verde-950);}
+.tag{font-family:var(--font-mono);font-size:10.5px;padding:3px 9px;border-radius:20px;letter-spacing:0.5px;font-weight:700;}
+.tag.basico{background:rgba(47,148,85,0.12);color:var(--verde-700);}
+.tag.avanzado{background:rgba(231,185,62,0.18);color:var(--amarillo-deep);}
+.btn-del{background:transparent;color:var(--rojo);border:1px solid rgba(200,73,61,0.3);padding:6px 12px;border-radius:6px;font-size:12px;}
+.btn-del:hover{background:rgba(200,73,61,0.08);}
+.dni-mono{font-family:var(--font-mono);color:var(--gris);}
+.empty-row td{text-align:center;color:var(--gris);padding:30px;font-size:13px;}
+
+/* attendance grid */
+.grid-controls{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+.grid-controls input[type=month]{
+  background:var(--crema);border:1px solid var(--linea);border-radius:8px;
+  padding:9px 12px;color:var(--verde-950);font-size:13px;font-family:var(--font-mono);
+}
+.group-filter{display:flex;gap:6px;background:var(--crema);border:1px solid var(--linea);padding:4px;border-radius:8px;}
+.group-filter button{padding:7px 14px;border-radius:6px;font-size:12px;color:var(--gris);background:transparent;font-weight:500;}
+.group-filter button.active{background:var(--verde-700);color:var(--blanco);}
+.legend{display:flex;gap:16px;margin-left:auto;font-size:11.5px;color:var(--gris);flex-wrap:wrap;}
+.legend span{display:inline-flex;align-items:center;gap:6px;}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+.legend i.leg-ok{background:var(--verde-500);}
+.legend i.leg-open{background:linear-gradient(90deg,var(--verde-500) 50%,transparent 50%);border:1px solid var(--verde-500);}
+.legend i.leg-just{background:var(--amarillo);}
+.legend i.leg-empty{background:transparent;border:1px solid var(--linea);}
+
+.grid-scroll{overflow-x:auto;border-radius:10px;border:1px solid var(--linea);}
+.tbl-attendance{border-collapse:collapse;}
+.tbl-attendance th,.tbl-attendance td{border-right:1px solid var(--linea);border-bottom:1px solid var(--linea);}
+.tbl-attendance thead th{
+  background:var(--crema);position:sticky;top:0;z-index:2;
+  padding:8px 4px;font-size:10.5px;color:var(--gris);font-weight:500;text-align:center;min-width:46px;
+}
+.tbl-attendance thead th.sunday{color:var(--amarillo-deep);}
+.th-name{
+  position:sticky;left:0;z-index:3;background:var(--crema);
+  text-align:left !important;padding:10px 14px !important;min-width:190px !important;
+  color:var(--verde-950);
+}
+.group-head td{
+  background:var(--crema);font-family:var(--font-mono);font-size:11px;letter-spacing:1px;
+  color:var(--verde-700);padding:8px 14px;position:sticky;left:0;text-transform:uppercase;font-weight:600;
+}
+.row-name{
+  position:sticky;left:0;background:var(--blanco);z-index:1;
+  padding:10px 14px;font-size:13px;white-space:nowrap;color:var(--verde-950);
+}
+.row-name .dni-mono{display:block;font-size:10.5px;margin-top:2px;}
+.day-cell{padding:3px;text-align:center;vertical-align:middle;background:var(--blanco);}
+.shift-pair{display:flex;flex-direction:column;gap:2px;width:38px;margin:0 auto;}
+.shift-mark{
+  height:14px;border-radius:3px;border:1px solid var(--linea);background:var(--crema);
+  cursor:pointer;transition:all .12s ease;position:relative;
+}
+.shift-mark:hover{border-color:var(--verde-500);}
+.shift-mark.presente{background:var(--verde-500);border-color:var(--verde-500);}
+.shift-mark.presente.sin-salida{background:linear-gradient(90deg,var(--verde-500) 50%,transparent 50%);}
+.shift-mark.justificado{background:var(--amarillo);border-color:var(--amarillo);}
+.shift-mark[title]{cursor:pointer;}
+
+.toast{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:var(--verde-900);border:1px solid var(--verde-700);color:var(--blanco);
+  padding:11px 20px;border-radius:9px;font-size:13px;z-index:80;
+  animation:stampIn .2s ease;
+}
+
+@media (max-width:640px){
+  .topbar{padding:12px 14px;grid-template-columns:auto 1fr;}
+  .topbar-right{justify-self:end;}
+  .brand{justify-self:start;}
+  .brand img{height:40px;}
+  .brand-text{font-size:12px;}
+  .clock{display:none;}
+  .admin{padding:18px 14px 50px;}
+  .legend{margin-left:0;}
+}
+.kiosk{background:linear-gradient(rgba(20,104,44,.95),rgba(20,104,44,.95)),url(img/aula.jpg) center/cover;}
+.kiosk h1{color:#fff;font-size:34px;}
+.kiosk .subtitle{color:rgba(255,255,255,.85);font-size:16px;}
+.dni-shell{max-width:520px;border:0;border-radius:6px;box-shadow:none;}
+.dni-display{font-size:44px;min-height:76px;margin-bottom:0;}
+.dni-display.placeholder{font-size:20px;}
+#statusArea:not(:empty){margin-top:18px;}
+.status-card .txt-title{font-size:19px;}
+.status-card .txt-sub{font-size:14px;}
+.ing-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;}
+.ing-lista img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;}
+.ing-lista p{font-size:12.5px;margin:4px 0;}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="img/emblema.png" alt="Grupo Talta">
+    <div class="brand-text">Grupo Talta<span>Academia Pre-Universitaria</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="clock" id="clock">—</div>
+    <button class="btn-admin" id="btnOpenLogin">Personal</button>
+  </div>
+</header>
+
+<!-- KIOSCO -->
+<main class="kiosk" id="kioskView">
+  <h1>Marca tu asistencia</h1>
+  <p class="subtitle">Escribe tu DNI en el teclado</p>
+  <div class="dni-shell">
+    <div class="dni-display placeholder" id="dniDisplay"></div>
+    <div id="statusArea"></div>
+  </div>
+</main>
+
+<!-- LOGIN -->
+<div class="modal-overlay hidden" id="loginModal">
+  <div class="modal-box">
+    <h2>Acceso de personal</h2>
+    <p id="loginTexto">Ingresa la contraseña de administración.</p>
+    <div class="modal-err" id="loginErr"></div>
+    <input type="password" id="loginPass" placeholder="Contraseña" autocomplete="off">
+    <div class="modal-actions">
+      <button class="btn-ghost" id="btnCancelLogin">Cancelar</button>
+      <button class="btn-primary" id="btnDoLogin">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<section class="admin hidden" id="adminView">
+  <div class="admin-head">
+    <div class="admin-tabs">
+      <button class="active" data-tab="asistencia">Asistencia</button>
+      <button data-tab="estudiantes">Estudiantes</button>
+      <button data-tab="ingresantes">Ingresantes</button>
+    </div>
+    <button class="btn-logout" id="btnLogout">Volver a marcar</button>
+  </div>
+
+  <!-- Tab: Asistencia -->
+  <div class="panel" id="tabAsistencia">
+    <div class="panel-title">Registro de asistencia</div>
+    <div class="panel-sub">Verde = asistió · Mitad verde = falta marcar salida · Amarillo = justificado · Clic en una casilla para justificar o corregir.</div>
+    <div class="grid-controls">
+      <input type="month" id="monthPicker">
+      <div class="group-filter" id="groupFilter">
+        <button class="active" data-g="TODOS">Todos</button>
+        <button data-g="BASICO">Grupo Básico</button>
+        <button data-g="AVANZADO">Grupo Avanzado</button>
+      </div>
+      <div class="legend">
+        <span><i class="leg-ok"></i>Asistió</span>
+        <span><i class="leg-open"></i>Sin salida</span>
+        <span><i class="leg-just"></i>Justificado</span>
+        <span><i class="leg-empty"></i>No asistió</span>
+      </div>
+    </div>
+    <div class="grid-scroll">
+      <table class="tbl-attendance" id="attendanceTable"></table>
+    </div>
+    <div class="day-log">
+      <div class="day-log-head">
+        <div class="panel-title">Entradas y salidas del día</div>
+        <input type="date" id="dayPicker">
+      </div>
+      <div class="day-log-scroll">
+        <table class="tbl-students">
+          <thead><tr><th>Estudiante</th><th>Turno</th><th>Entrada</th><th>Salida</th></tr></thead>
+          <tbody id="dayLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Estudiantes -->
+  <div class="panel hidden" id="tabEstudiantes">
+    <div class="panel-title">Estudiantes</div>
+    <div class="panel-sub">Agrega o elimina estudiantes de la academia.</div>
+    <div class="student-form">
+      <div class="field"><label>Nombres</label><input type="text" id="fNombres" placeholder="Ej. Ana María"></div>
+      <div class="field"><label>Apellidos</label><input type="text" id="fApellidos" placeholder="Ej. Torres Ríos"></div>
+      <div class="field"><label>DNI</label><input type="text" id="fDni" placeholder="00000000" maxlength="8"></div>
+      <div class="field"><label>Fecha de nacimiento</label><input type="date" id="fNac"></div>
+      <div class="field"><label>Grupo</label>
+        <select id="fGrupo">
+          <option value="BASICO">Grupo Básico</option>
+          <option value="AVANZADO">Grupo Avanzado</option>
+        </select>
+      </div>
+      <button class="btn-add-student" id="btnAddStudent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Agregar estudiante
+      </button>
+    </div>
+    <div class="students-list-head">
+      <div class="students-count" id="studentsCount"></div>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="studentSearch" placeholder="Buscar por nombre, apellido o DNI...">
+      </div>
+    </div>
+    <div style="overflow-x:auto"><table class="tbl-students">
+      <thead><tr><th>Estudiante</th><th>DNI</th><th>Nacimiento</th><th>Grupo</th><th></th></tr></thead>
+      <tbody id="studentsBody"></tbody>
+    </table></div>
+    <button class="btn-logout" id="btnImportar" style="margin-top:18px">Importar datos de la versión anterior</button>
+  </div>
+
+  <!-- Tab: Ingresantes -->
+  <div class="panel hidden" id="tabIngresantes">
+    <div class="panel-title">Ingresantes</div>
+    <div class="panel-sub">Estas fotos se ven en la página de inicio. Puedes elegir varias a la vez: el nombre saldrá del nombre de cada archivo.</div>
+    <div class="student-form">
+      <div class="field"><label>Foto(s)</label><input type="file" id="iFotos" accept="image/*" multiple></div>
+      <div class="field"><label>Nombre (si es una sola)</label><input type="text" id="iNombre" maxlength="60"></div>
+      <div class="field"><label>Carrera / universidad</label><input type="text" id="iCarrera" maxlength="80"></div>
+      <div class="field"><label>Año</label><input type="number" id="iAnio" min="2000" max="2100"></div>
+      <button class="btn-add-student" id="btnIngresante">Subir</button>
+    </div>
+    <div id="iLista" class="ing-lista"></div>
+  </div>
+</section>
+
+<script>
+/* ============ CONFIG ============ */
+const CORREO_PERSONAL = 'secretaria@talta.pe'; // la cuenta que se crea en Firebase
+const SHIFT_CUTOFF_HOUR = 13; // antes de la 1pm = mañana, después = tarde
+const RESET_DELAY_MS = 4200;
+
+/* ============ FIREBASE (mismo proyecto que el Calificador) ============ */
+const app = firebase.initializeApp(window.FIREBASE_CONFIG, 'asistencia');
+const auth = app.auth();
+const db = app.firestore();
+const studentsDocRef = db.collection('talta_academia').doc('students');
+const dias = db.collection('asistencia'); // un documento por día
+const borrar = () => firebase.firestore.FieldValue.delete();
+
+let students = [];
+let attendance = {};
+let studentsLoaded = false;
+let attendanceLoaded = false;
+let escuchas = [];
+
+function errorGuardar(e){
+  console.error(e);
+  alert('No se pudo guardar en el servidor. Revisa tu conexión a internet.');
+}
+function saveStudents(list){ studentsDocRef.set({ list }).catch(errorGuardar); }
+
+// Ficha que ve el alumno en la web
+function syncAlumno(s){
+  db.collection('alumnos').doc(s.dni).set({ nombres:s.nombres, apellidos:s.apellidos, grupo:s.grupo, nacimiento:s.nacimiento || '' }).catch(errorGuardar);
+}
+const refMarca = (dni, date, shift) => db.collection('alumnos').doc(dni).collection('asistencia').doc(`${date}_${shift}`);
+
+function saveShift(date, studentId, shift){
+  const entry = ((attendance[date] || {})[studentId] || {})[shift];
+  dias.doc(date).set({ [studentId]: { [shift]: entry || borrar() } }, { merge:true }).catch(errorGuardar);
+  const s = students.find(x => x.id === studentId);
+  if(!s) return;
+  const ref = refMarca(s.dni, date, shift);
+  (entry ? ref.set({ f:date, t:shift, e: entry.status === 'presente' ? entry.time : '', s: entry.salida || '' }) : ref.delete()).catch(errorGuardar);
+}
+
+function safeRender(){
+  if(typeof renderStudents === 'function') renderStudents();
+  if(typeof renderAttendanceGrid === 'function') renderAttendanceGrid();
+}
+
+function sinAcceso(err){
+  console.error(err);
+  if(err.code !== 'permission-denied') return;
+  auth.signOut().then(()=>{ document.getElementById('loginErr').textContent = 'Esa cuenta no tiene permiso de personal.'; });
+}
+
+// Cada equipo inicia sesión una sola vez con una cuenta del personal
+auth.onAuthStateChanged(user=>{
+  escuchas.forEach(f => f()); escuchas = [];
+  studentsLoaded = attendanceLoaded = false; students = []; attendance = {};
+  if(!user){ abrirLogin(); return; }
+  escuchas.push(studentsDocRef.onSnapshot(doc=>{
+    students = (doc.exists && doc.data().list) || [];
+    studentsLoaded = true;
+    document.getElementById('loginModal').classList.add('hidden');
+    safeRender();
+  }, sinAcceso));
+  escuchas.push(db.collection('ingresantes').onSnapshot(pintarIngresantes, err => console.error(err)));
+  escuchas.push(dias.onSnapshot(snap=>{
+    attendance = {};
+    snap.forEach(d => { attendance[d.id] = d.data(); });
+    attendanceLoaded = true;
+    safeRender();
+  }, sinAcceso));
+});
+
+/* ============ CLOCK ============ */
+function tickClock(){
+  const now = new Date();
+  const opts = {weekday:'short', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'};
+  document.getElementById('clock').textContent = now.toLocaleString('es-PE', opts);
+}
+setInterval(tickClock, 1000); tickClock();
+
+function pad(n){ return n.toString().padStart(2,'0'); }
+function todayStr(d = new Date()){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function timeStr(d = new Date()){ return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function currentShift(d = new Date()){ return d.getHours() < SHIFT_CUTOFF_HOUR ? 'AM' : 'PM'; }
+function shiftLabel(s){ return s === 'AM' ? 'turno mañana' : 'turno tarde'; }
+
+/* ============ SONIDOS ============ */
+let audioCtx = null;
+function getAudioCtx(){
+  if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  return audioCtx;
+}
+function beep(freq, duration, type, vol, delay){
+  try{
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    const t0 = ctx.currentTime + (delay || 0);
+    gain.gain.setValueAtTime(vol || 0.15, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }catch(e){ /* audio no disponible, seguimos sin sonido */ }
+}
+function soundKey(){ beep(720, 0.045, 'sine', 0.11); }
+function soundClear(){ beep(300, 0.09, 'sine', 0.13); }
+function soundOk(){ beep(660, 0.09, 'sine', 0.16); beep(920, 0.14, 'sine', 0.16, 0.09); }
+function soundWarn(){ beep(480, 0.16, 'sine', 0.14); }
+function soundErr(){ beep(230, 0.2, 'sawtooth', 0.1); }
+
+/* ============ KIOSCO ============ */
+let dniBuffer = "";
+const dniDisplay = document.getElementById('dniDisplay');
+const statusArea = document.getElementById('statusArea');
+let resetTimer = null;
+
+function renderDni(){
+  if(dniBuffer.length === 0){
+    dniDisplay.textContent = "Escribe tu DNI";
+    dniDisplay.classList.add('placeholder');
+  } else {
+    dniDisplay.textContent = dniBuffer.split('').join(' ');
+    dniDisplay.classList.remove('placeholder');
+  }
+}
+
+function showStatus(kind, title, sub){
+  statusArea.innerHTML = `
+    <div class="status-card ${kind}">
+      <div class="status-dot"></div>
+      <div>
+        <div class="txt-title">${title}</div>
+        ${sub ? `<div class="txt-sub">${sub}</div>` : ""}
+      </div>
+    </div>`;
+  if(kind === 'ok') soundOk();
+  else if(kind === 'warn') soundWarn();
+  else if(kind === 'err') soundErr();
+  clearTimeout(resetTimer);
+  resetTimer = setTimeout(()=>{
+    statusArea.innerHTML = "";
+    dniBuffer = "";
+    renderDni();
+  }, RESET_DELAY_MS);
+}
+
+// Si el siguiente alumno empieza a escribir, se quita el aviso anterior sin borrar sus dígitos
+function startTyping(){ clearTimeout(resetTimer); statusArea.innerHTML = ""; }
+
+// Decide solo si es entrada o salida
+const LIMITE_SALIDA_MANANA = 14; // hasta esta hora, una mañana abierta se cierra como salida
+const ESPERA_MIN = 5;            // evita marcar la salida si escribe dos veces seguidas
+function tipoAutomatico(day, now){
+  const turno = currentShift(now);
+  const abierta = t => day[t] && day[t].status === 'presente' && !day[t].salida;
+  if(abierta(turno)) return 'salida';
+  if(turno === 'PM' && abierta('AM') && !day.PM && now.getHours() < LIMITE_SALIDA_MANANA) return 'salida';
+  if(day[turno] && day[turno].salida) return 'salida'; // ya completó: solo avisa
+  return 'entrada';
+}
+
+function submitDni(tipo){
+  marcar(tipo);
+  dniBuffer = ""; renderDni(); // cada intento empieza de cero
+}
+
+function marcar(tipo){
+  if(dniBuffer.length === 0){
+    return;
+  }
+  // Sin el historial cargado no se marca (evita pisar registros existentes)
+  if(!studentsLoaded || !attendanceLoaded){
+    showStatus('warn', 'Cargando datos...', 'Espera un segundo e intenta de nuevo.');
+    return;
+  }
+  const student = students.find(s => s.dni === dniBuffer);
+  if(!student){
+    showStatus('err', 'DNI no encontrado', 'Verifica el número o consulta con administración.');
+    return;
+  }
+  const now = new Date();
+  const date = todayStr(now);
+  const time = timeStr(now);
+  const day = (attendance[date] || {})[student.id] || {};
+  const nombre = escapeHtml(student.nombres);
+  let shift = currentShift(now);
+  let entry;
+  if(!tipo){
+    const reciente = ['AM','PM'].map(t => day[t]).find(m => m && m.status === 'presente' && !m.salida
+      && (now - new Date(`${date}T${m.time}`)) / 60000 < ESPERA_MIN);
+    if(reciente){
+      showStatus('warn', `${nombre}, ya marcaste tu entrada`, `a las ${reciente.time}`);
+      return;
+    }
+    tipo = tipoAutomatico(day, now);
+  }
+
+  if(tipo === 'entrada'){
+    const existing = day[shift];
+    if(existing && existing.status === 'presente'){
+      showStatus('warn', `${nombre}, ya marcaste tu entrada`, `${shiftLabel(shift)} · a las ${existing.time}`);
+      return;
+    }
+    entry = { status:'presente', time, salida:null };
+  } else {
+    // La salida cierra la última entrada abierta de hoy (aunque sea pasada la 1pm)
+    const open = ['PM','AM'].find(t => day[t] && day[t].status === 'presente' && !day[t].salida);
+    if(!open){
+      const last = ['PM','AM'].find(t => day[t] && day[t].salida);
+      if(last) showStatus('warn', `${nombre}, ya marcaste tu salida`, `${shiftLabel(last)} · a las ${day[last].salida}`);
+      else showStatus('err', `${nombre}, no tienes entrada hoy`, 'Consulta con administración.');
+      return;
+    }
+    shift = open;
+    entry = { ...day[open], salida:time };
+  }
+
+  attendance[date] = attendance[date] || {};
+  attendance[date][student.id] = { ...day, [shift]: entry };
+  saveShift(date, student.id, shift);
+  if(tipo === 'entrada') showStatus('ok', `Bienvenido/a, ${nombre}`, `Entrada · ${shiftLabel(shift)} · ${time}`);
+  else showStatus('ok', `Hasta luego, ${nombre}`, `Salida · ${shiftLabel(shift)} · ${time}`);
+}
+
+// Solo teclado: a los 8 dígitos marca solo. "+" fuerza entrada y "-" fuerza salida.
+document.addEventListener('keydown', (e)=>{
+  if(!document.getElementById('adminView').classList.contains('hidden')) return;
+  if(!document.getElementById('loginModal').classList.contains('hidden')) return;
+  if(/^[0-9]$/.test(e.key)){
+    startTyping(); soundKey(); dniBuffer += e.key; renderDni();
+    if(dniBuffer.length === 8) submitDni();
+    return;
+  }
+  if(e.key === 'Backspace' || e.key === 'Delete'){ soundClear(); dniBuffer = dniBuffer.slice(0,-1); renderDni(); }
+  else if(e.key === 'Enter'){ e.preventDefault(); submitDni(); }
+  else if(e.key === '+'){ submitDni('entrada'); }
+  else if(e.key === '-'){ submitDni('salida'); }
+});
+
+renderDni();
+
+/* ============ LOGIN ============ */
+const loginModal = document.getElementById('loginModal');
+function abrirLogin(){
+  const activo = !!auth.currentUser;
+  loginModal.classList.remove('hidden');
+  document.getElementById('btnCancelLogin').classList.toggle('hidden', !activo);
+  document.getElementById('loginTexto').textContent = activo ? 'Ingresa la contraseña de administración.' : 'Activa este equipo con la contraseña de administración.';
+  document.getElementById('loginPass').value = "";
+}
+document.getElementById('btnOpenLogin').addEventListener('click', (e)=>{
+  e.currentTarget.blur();
+  document.getElementById('loginErr').textContent = "";
+  abrirLogin();
+});
+document.getElementById('btnCancelLogin').addEventListener('click', ()=> loginModal.classList.add('hidden'));
+function abrirPanel(){
+  loginModal.classList.add('hidden');
+  document.getElementById('kioskView').classList.add('hidden');
+  document.getElementById('adminView').classList.remove('hidden');
+  document.getElementById('btnOpenLogin').classList.add('hidden');
+  safeRender();
+}
+async function doLogin(){
+  const pass = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginErr');
+  err.textContent = "";
+  try{
+    const user = auth.currentUser;
+    if(!user){
+      await auth.signInWithEmailAndPassword(CORREO_PERSONAL, pass);
+      abrirPanel();
+      return;
+    }
+    await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, pass));
+    abrirPanel();
+  }catch(e){
+    console.error(e);
+    err.textContent = e.code === 'auth/network-request-failed' ? 'Sin conexión a internet.'
+      : /credential|password|user-not-found/.test(e.code) ? 'Contraseña incorrecta, o falta crear la cuenta en Firebase.'
+      : 'No se pudo entrar: ' + (e.code || e.message);
+  }
+}
+document.getElementById('btnDoLogin').addEventListener('click', doLogin);
+document.getElementById('loginPass').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') doLogin(); });
+
+document.getElementById('btnLogout').addEventListener('click', ()=>{
+  document.getElementById('adminView').classList.add('hidden');
+  document.getElementById('kioskView').classList.remove('hidden');
+  document.getElementById('btnOpenLogin').classList.remove('hidden');
+});
+
+/* ============ TABS ============ */
+document.querySelectorAll('.admin-tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.admin-tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('tabAsistencia').classList.toggle('hidden', tab !== 'asistencia');
+    document.getElementById('tabEstudiantes').classList.toggle('hidden', tab !== 'estudiantes');
+    document.getElementById('tabIngresantes').classList.toggle('hidden', tab !== 'ingresantes');
+  });
+});
+
+function escapeHtml(str){
+  return str.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============ ESTUDIANTES ============ */
+let studentSearchTerm = "";
+document.getElementById('studentSearch').addEventListener('input', (e)=>{
+  studentSearchTerm = e.target.value.trim().toLowerCase();
+  renderStudents();
+});
+
+function renderStudents(){
+  const body = document.getElementById('studentsBody');
+  const countEl = document.getElementById('studentsCount');
+
+  const list = studentSearchTerm
+    ? students.filter(s => `${s.nombres} ${s.apellidos}`.toLowerCase().includes(studentSearchTerm) || s.dni.includes(studentSearchTerm))
+    : students;
+
+  countEl.textContent = students.length === 0 ? "" : `${list.length} de ${students.length} estudiante${students.length === 1 ? '' : 's'}`;
+
+  if(students.length === 0){
+    body.innerHTML = `<tr class="empty-row"><td colspan="5">Todavía no hay estudiantes registrados.</td></tr>`;
+    return;
+  }
+  if(list.length === 0){
+    body.innerHTML = `<tr class="empty-row"><td colspan="5">Ningún estudiante coincide con "${escapeHtml(studentSearchTerm)}".</td></tr>`;
+    return;
+  }
+  body.innerHTML = list.map(s => `
+    <tr>
+      <td>${s.nombres} ${s.apellidos}</td>
+      <td class="dni-mono">${s.dni}</td>
+      <td><input type="date" class="nac" data-id="${s.id}" value="${s.nacimiento || ''}"></td>
+      <td><span class="tag ${s.grupo === 'BASICO' ? 'basico' : 'avanzado'}">${s.grupo === 'BASICO' ? 'BÁSICO' : 'AVANZADO'}</span></td>
+      <td><button class="btn-logout btn-reset" data-id="${s.id}">Restablecer acceso</button> <button class="btn-del" data-id="${s.id}">Eliminar</button></td>
+    </tr>`).join('');
+
+  body.querySelectorAll('.nac').forEach(inp=>{
+    inp.addEventListener('change', ()=>{
+      const s = students.find(x => x.id === inp.dataset.id);
+      s.nacimiento = inp.value;
+      saveStudents(students); syncAlumno(s);
+      showToast('Fecha guardada');
+    });
+  });
+  body.querySelectorAll('.btn-reset').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const s = students.find(x => x.id === btn.dataset.id);
+      if(!confirm(`¿Quitar la cuenta web de ${s.nombres} ${s.apellidos}? Podrá registrarse de nuevo.`)) return;
+      db.collection('cuentas').doc(s.dni).delete().then(()=> showToast('Acceso restablecido')).catch(errorGuardar);
+    });
+  });
+  body.querySelectorAll('.btn-del').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.dataset.id;
+      const s = students.find(x => x.id === id);
+      if(!confirm(`¿Eliminar a ${s.nombres} ${s.apellidos}? También se borrará su historial de asistencia.`)) return;
+      Object.keys(attendance).forEach(date => {
+        if(!attendance[date][id]) return;
+        Object.keys(attendance[date][id]).forEach(t => refMarca(s.dni, date, t).delete().catch(errorGuardar));
+        dias.doc(date).set({ [id]: borrar() }, { merge:true }).catch(errorGuardar);
+        delete attendance[date][id];
+      });
+      db.collection('cuentas').doc(s.dni).delete().catch(errorGuardar);
+      db.collection('alumnos').doc(s.dni).delete().catch(errorGuardar);
+      students = students.filter(x => x.id !== id);
+      saveStudents(students);
+      renderStudents();
+      renderAttendanceGrid();
+    });
+  });
+}
+
+document.getElementById('btnAddStudent').addEventListener('click', ()=>{
+  const nombres = document.getElementById('fNombres').value.trim();
+  const apellidos = document.getElementById('fApellidos').value.trim();
+  const dni = document.getElementById('fDni').value.trim();
+  const nacimiento = document.getElementById('fNac').value;
+  const grupo = document.getElementById('fGrupo').value;
+
+  if(!studentsLoaded){ alert('Todavía se están cargando los datos.'); return; }
+  if(!nombres || !apellidos || !dni || !nacimiento){ alert('Completa nombres, apellidos, DNI y fecha de nacimiento.'); return; }
+  if(!/^[0-9]{6,8}$/.test(dni)){ alert('El DNI debe tener solo números (6 a 8 dígitos).'); return; }
+  if(students.some(s => s.dni === dni)){ alert('Ya existe un estudiante con ese DNI.'); return; }
+
+  const nuevo = { id: 'st_' + Date.now().toString(36), nombres, apellidos, dni, nacimiento, grupo };
+  students.push(nuevo);
+  saveStudents(students);
+  syncAlumno(nuevo);
+  ['fNombres','fApellidos','fDni','fNac'].forEach(i => document.getElementById(i).value = "");
+  renderStudents();
+  renderAttendanceGrid();
+});
+
+// Copia alumnos y asistencia del Firebase anterior, sin pisar lo que ya existe aquí
+document.getElementById('btnImportar').addEventListener('click', async ()=>{
+  if(!studentsLoaded || !attendanceLoaded){ alert('Todavía se están cargando los datos.'); return; }
+  if(!confirm('¿Copiar los alumnos y la asistencia de la versión anterior?')) return;
+  try{
+    const vieja = (firebase.apps.find(a => a.name === 'anterior') || firebase.initializeApp({
+      apiKey:"AIzaSyCcAO8IppMLweB3avPhodVh5Qh-J7elFIM",
+      projectId:"talta-asistencia-academia",
+      appId:"1:144553355296:web:62c883be1b064a16b37445"
+    }, 'anterior')).firestore().collection('talta_academia');
+    const [sd, ad] = await Promise.all([vieja.doc('students').get({source:'server'}), vieja.doc('attendance').get({source:'server'})]);
+    const antes = (sd.exists && sd.data().list) || [];
+    const marcas = (ad.exists && ad.data().data) || {};
+    const idNuevo = {}; // id anterior -> id actual (mismo DNI)
+    antes.forEach(a => {
+      let s = students.find(x => x.dni === a.dni);
+      if(!s){ s = a; students.push(s); syncAlumno(s); }
+      idNuevo[a.id] = s.id;
+    });
+    await studentsDocRef.set({ list: students });
+    let n = 0;
+    Object.entries(marcas).forEach(([date, porAlumno]) => {
+      Object.entries(porAlumno).forEach(([viejoId, turnos]) => {
+        const id = idNuevo[viejoId];
+        if(!id) return;
+        Object.entries(turnos).forEach(([t, entry]) => {
+          if(((attendance[date] || {})[id] || {})[t]) return;
+          attendance[date] = attendance[date] || {};
+          attendance[date][id] = { ...attendance[date][id], [t]: entry };
+          saveShift(date, id, t); n++;
+        });
+      });
+    });
+    safeRender();
+    alert(`Importación enviada: ${antes.length} alumnos y ${n} marcas. Completa las fechas de nacimiento.`);
+  }catch(e){ console.error(e); alert('No se pudo importar: ' + e.message); }
+});
+
+/* ============ INGRESANTES ============ */
+// Recorta a formato retrato y reduce el peso antes de guardar
+async function reducirFoto(archivo){
+  const img = await createImageBitmap(archivo);
+  const w = Math.min(img.width, img.height * 0.8), h = w * 1.25;
+  const lienzo = document.createElement('canvas');
+  lienzo.width = 480; lienzo.height = 600;
+  lienzo.getContext('2d').drawImage(img, (img.width - w) / 2, Math.max(0, (img.height - h) * 0.25), w, h, 0, 0, 480, 600);
+  return lienzo.toDataURL('image/jpeg', 0.75);
+}
+
+function pintarIngresantes(snap){
+  const lista = [];
+  snap.forEach(d => lista.push({ id:d.id, ...d.data() }));
+  lista.sort((a,b) => b.anio - a.anio || a.nombre.localeCompare(b.nombre));
+  const caja = document.getElementById('iLista');
+  caja.textContent = '';
+  lista.forEach(x => {
+    const item = document.createElement('div');
+    const img = document.createElement('img'); img.src = x.foto; img.alt = '';
+    const texto = document.createElement('p'); texto.textContent = `${x.nombre} · ${x.anio}`;
+    const boton = document.createElement('button'); boton.className = 'btn-del'; boton.textContent = 'Quitar';
+    boton.onclick = () => { if(confirm(`¿Quitar a ${x.nombre}?`)) db.collection('ingresantes').doc(x.id).delete().catch(errorGuardar); };
+    item.append(img, texto, boton);
+    caja.append(item);
+  });
+}
+
+document.getElementById('iAnio').value = new Date().getFullYear();
+document.getElementById('btnIngresante').addEventListener('click', async (e)=>{
+  const boton = e.currentTarget;
+  const archivos = [...document.getElementById('iFotos').files];
+  const nombre = document.getElementById('iNombre').value.trim();
+  const carrera = document.getElementById('iCarrera').value.trim();
+  const anio = Number(document.getElementById('iAnio').value);
+  if(!archivos.length || !anio){ alert('Elige al menos una foto y escribe el año.'); return; }
+  boton.disabled = true;
+  let subidas = 0;
+  for(const a of archivos){
+    try{
+      const foto = await reducirFoto(a);
+      await db.collection('ingresantes').add({ nombre: (archivos.length === 1 && nombre) || a.name.replace(/\.[^.]+$/, ''), carrera, anio, foto });
+      subidas++;
+    }catch(err){ console.error(a.name, err); }
+  }
+  boton.disabled = false;
+  document.getElementById('iFotos').value = ""; document.getElementById('iNombre').value = "";
+  alert(subidas === archivos.length ? `Listo: ${subidas} foto(s) subida(s).` : `Se subieron ${subidas} de ${archivos.length}. Revisa el formato (JPG o PNG) y las reglas de Firebase.`);
+});
+
+/* ============ GRILLA DE ASISTENCIA ============ */
+const monthPicker = document.getElementById('monthPicker');
+monthPicker.value = todayStr().slice(0,7);
+monthPicker.addEventListener('change', renderAttendanceGrid);
+
+let activeGroupFilter = 'TODOS';
+document.getElementById('groupFilter').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  document.querySelectorAll('#groupFilter button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  activeGroupFilter = btn.dataset.g;
+  renderAttendanceGrid();
+});
+
+function showToast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=> t.remove(), 1800);
+}
+
+function cycleShift(dateStr, studentId, shift, cellEl){
+  attendance[dateStr] = attendance[dateStr] || {};
+  attendance[dateStr][studentId] = attendance[dateStr][studentId] || {};
+  const entry = attendance[dateStr][studentId][shift];
+
+  if(!entry){
+    // vacío -> justificado
+    attendance[dateStr][studentId][shift] = { status:'justificado', time:'—' };
+    showToast('Marcado como justificado');
+  } else if(entry.status === 'justificado'){
+    // justificado -> vacío
+    delete attendance[dateStr][studentId][shift];
+    showToast('Justificación quitada');
+  } else if(entry.status === 'presente'){
+    if(!confirm(`Asistencia registrada. Entrada: ${entry.time} · Salida: ${entry.salida || 'sin marcar'}. ¿Deseas borrarla?`)) return;
+    delete attendance[dateStr][studentId][shift];
+    showToast('Registro borrado');
+  }
+  saveShift(dateStr, studentId, shift);
+  renderAttendanceGrid();
+}
+
+// Los registros antiguos no tienen el campo "salida": se muestran como asistencia completa
+function shiftClass(e){
+  if(!e) return '';
+  return e.status === 'presente' && e.salida === null ? 'presente sin-salida' : e.status;
+}
+function shiftTitle(label, e){
+  if(!e) return `${label}: sin marcar (clic para justificar)`;
+  if(e.status !== 'presente') return `${label}: justificado`;
+  return `${label}: entrada ${e.time} · salida ${e.salida || 'sin marcar'}`;
+}
+
+const dayPicker = document.getElementById('dayPicker');
+dayPicker.value = todayStr();
+dayPicker.addEventListener('change', renderDayLog);
+
+function renderDayLog(){
+  const data = attendance[dayPicker.value] || {};
+  const rows = [];
+  students
+    .filter(s => activeGroupFilter === 'TODOS' || s.grupo === activeGroupFilter)
+    .forEach(s => ['AM','PM'].forEach(t => {
+      const e = (data[s.id] || {})[t];
+      if(!e) return;
+      const presente = e.status === 'presente';
+      rows.push(`<tr><td>${escapeHtml(s.nombres + ' ' + s.apellidos)}</td><td>${t === 'AM' ? 'Mañana' : 'Tarde'}</td>
+        <td class="dni-mono">${presente ? e.time : 'Justificado'}</td><td class="dni-mono">${presente ? (e.salida || '—') : '—'}</td></tr>`);
+    }));
+  document.getElementById('dayLogBody').innerHTML = rows.join('') || `<tr class="empty-row"><td colspan="4">No hay marcas en esta fecha.</td></tr>`;
+}
+
+function renderAttendanceGrid(){
+  renderDayLog();
+  const [year, month] = monthPicker.value.split('-').map(Number);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const table = document.getElementById('attendanceTable');
+
+  const filtered = students.filter(s => activeGroupFilter === 'TODOS' || s.grupo === activeGroupFilter);
+  const groups = activeGroupFilter === 'TODOS'
+    ? [['BÁSICO', filtered.filter(s=>s.grupo==='BASICO')], ['AVANZADO', filtered.filter(s=>s.grupo==='AVANZADO')]]
+    : [[activeGroupFilter === 'BASICO' ? 'BÁSICO' : 'AVANZADO', filtered]];
+
+  let head = `<thead><tr><th class="th-name">Estudiante</th>`;
+  for(let d=1; d<=daysInMonth; d++){
+    const dow = new Date(year, month-1, d).getDay();
+    head += `<th class="${dow===0 ? 'sunday' : ''}">${d}</th>`;
+  }
+  head += `</tr></thead>`;
+
+  let body = `<tbody>`;
+  groups.forEach(([label, list])=>{
+    if(list.length === 0) return;
+    body += `<tr class="group-head"><td colspan="${daysInMonth+1}">Grupo ${label} · ${list.length}</td></tr>`;
+    list.forEach(s=>{
+      body += `<tr><td class="row-name">${s.nombres} ${s.apellidos}<span class="dni-mono">${s.dni}</span></td>`;
+      for(let d=1; d<=daysInMonth; d++){
+        const dateStr = `${year}-${pad(month)}-${pad(d)}`;
+        const dayData = (attendance[dateStr] || {})[s.id] || {};
+        const am = dayData.AM;
+        const pm = dayData.PM;
+        const amTitle = shiftTitle('Mañana', am);
+        const pmTitle = shiftTitle('Tarde', pm);
+        body += `<td class="day-cell">
+          <div class="shift-pair">
+            <div class="shift-mark ${shiftClass(am)}" title="${amTitle}" data-date="${dateStr}" data-id="${s.id}" data-shift="AM"></div>
+            <div class="shift-mark ${shiftClass(pm)}" title="${pmTitle}" data-date="${dateStr}" data-id="${s.id}" data-shift="PM"></div>
+          </div>
+        </td>`;
+      }
+      body += `</tr>`;
+    });
+  });
+  if(filtered.length === 0){
+    body += `<tr><td colspan="${daysInMonth+1}" style="text-align:center;color:var(--gris);padding:30px;">No hay estudiantes en este grupo todavía.</td></tr>`;
+  }
+  body += `</tbody>`;
+
+  table.innerHTML = head + body;
+
+  table.querySelectorAll('.shift-mark').forEach(cell=>{
+    cell.addEventListener('click', ()=> cycleShift(cell.dataset.date, cell.dataset.id, cell.dataset.shift, cell));
+  });
+}
+</script>
+</body>
+</html>
