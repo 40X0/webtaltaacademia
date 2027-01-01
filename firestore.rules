@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Personal: tu correo del Calificador y la cuenta de secretaría (créala ANTES en Authentication).
+    function personal() {
+      return request.auth != null && request.auth.token.email in ['academiatalta@gmail.com', 'secretaria@talta.pe'];
+    }
+    function esSuyo(dni) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/cuentas/$(dni))
+        && get(/databases/$(database)/documents/cuentas/$(dni)).data.uid == request.auth.uid;
+    }
+
+    // Calificador: cada cuenta solo sus propios datos
+    match /usuarios/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Fotos de ingresantes: públicas; solo el personal las cambia
+    match /ingresantes/{id} {
+      allow read: if true;
+      allow write: if personal();
+    }
+    // Asistencia: solo el personal
+    match /talta_academia/{doc} { allow read, write: if personal(); }
+    match /asistencia/{fecha} { allow read, write: if personal(); }
+
+    // Ficha, marcas y notas: las escribe el personal; cada alumno lee lo suyo
+    match /alumnos/{dni} {
+      allow read: if personal() || esSuyo(dni);
+      allow write: if personal();
+      match /{coleccion}/{id} {
+        allow read: if personal() || esSuyo(dni);
+        allow write: if personal();
+      }
+    }
+    // Registro del alumno: el DNI debe existir, la fecha coincidir y no tener cuenta aún
+    match /cuentas/{dni} {
+      allow get: if personal() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'nacimiento'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nacimiento != ''
+        && get(/databases/$(database)/documents/alumnos/$(dni)).data.nacimiento == request.resource.data.nacimiento;
+      allow delete: if personal();
+    }
+    match /perfiles/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/cuentas/$(request.resource.data.dni)).data.uid == uid;
+    }
+  }
+}
